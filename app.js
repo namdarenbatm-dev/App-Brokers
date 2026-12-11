@@ -179,7 +179,7 @@ function shell(page, html) {
   const mobile = mobileLinks.map(([to,glyph,title,pages]) =>
     '<a href="#' + to + '"' + (pages.includes(page) ? ' aria-current="true"' : '') + '>' + icon(glyph) + title + '</a>'
   ).join('');
-  return '<aside class="sidebar ' + (mobileMenu ? 'open' : '') + '"><a href="#dashboard" class="brand"><img src="./assets/app-icon.svg" alt="" width="43" height="43"><span><b>توسن تکنو</b><small>شبکه نمایندگان فروش</small></span></a>' +
+  return '<aside class="sidebar ' + (mobileMenu ? 'open' : '') + '"><a href="#dashboard" class="brand"><img src="./assets/tosan-logo.svg" alt="" width="43" height="43"><span><b>توسن تکنو</b><small>شبکه نمایندگان فروش</small></span></a>' +
     '<nav class="navigation" aria-label="منوی نمایندگی">' + navHtml + '</nav><div class="side-foot"><a class="side-help" href="#tickets"><span>' + icon('help') + '</span><span><b>پشتیبانی فروش</b><small>ثبت و پیگیری تیکت</small></span>' + icon('left') + '</a></div></aside>' +
     '<button type="button" aria-label="بستن منو" class="shade ' + (mobileMenu ? 'open' : '') + '" data-action="menu"></button>' +
     '<header class="topbar"><div class="breadcrumb"><button type="button" class="icon-btn menu-toggle" data-action="menu" aria-label="باز کردن منو" aria-expanded="' + mobileMenu + '">' + icon('menu') + '</button>' + icon('home') + '<span>پنل نمایندگان</span>' + icon('left') + '<strong>' + titles[page] + '</strong></div>' +
@@ -300,6 +300,9 @@ function profileView() {
     '</span><div><h2>' + esc(name(state)) + '</h2><p>' + esc(state.profile.company || 'حساب نمایندگی') + ' · ' + esc(placeText(state.profile)) + '</p></div></div>' +
     '<div class="form-actions">' + pill(stageName[state.stage],state.stage === 'active' ? 'green' : 'gold') +
     link(state.stage === 'active' ? 'dashboard' : 'onboarding',state.stage === 'active' ? 'ورود به داشبورد' : 'تکمیل عضویت','primary','arrow') + '</div></div>' +
+    (state.stage === 'active' && !state.demo && !state.orders.length ?
+      '<section class="panel activation-panel">' + tile('check','green') + '<div><h2>نمایندگی فعال شد</h2><p>می‌توانید اولین سفارش خود را ثبت کنید.</p></div>' +
+        link('store','ثبت اولین سفارش','primary','arrow') + '</section>' : '') +
     networkMap('profile','نقشه ایران و نمایندگان معرفی‌شده',referralPoints()) +
     '<div class="grid2 profile-lower"><section class="panel">' + panelHead('مشخصات نماینده') +
     table(['عنوان','مشخصات'], [['نماینده',esc(name(state))],['شرکت',esc(state.profile.company || '—')],['استان و شهر',esc(placeText(state.profile))],['آدرس',esc(state.profile.address || '—')],['تلفن ثابت',esc(state.profile.phone || '—')],['موبایل',esc(state.profile.mobile || '—')]],'') +
@@ -307,63 +310,86 @@ function profileView() {
     (state.demo ? '<p>این حساب برای مشاهده امکانات فعال است. می‌توانید ثبت‌نام یک نمایندگی را هم از ابتدا آزمایش کنید.</p>' + link('splash','شروع ثبت‌نام نمایندگی','secondary','arrow') :
       '<p>وضعیت فعلی حساب شما «' + stageName[state.stage] + '» است.</p>' + link(state.stage === 'active' || state.stage === 'contract' ? 'credit' : 'onboarding','مشاهده اعتبار و قرارداد','secondary','arrow')) + '</section></div>';
 }
-const membershipSteps = ['اطلاعات و کد معرف','اعتبارسنجی و مدارک','اعتبار تخصیص‌یافته','قرارداد و امضا','پروفایل و داشبورد'];
-function steps(current) {
-  return '<ol class="step-list" aria-label="مراحل عضویت">' + membershipSteps.map((step,i) =>
-    '<li class="' + (i === current ? 'current' : i < current ? 'done' : '') + '"' + (i === current ? ' aria-current="step"' : '') + '><span>' +
-    (i < current ? icon('check') : num(i + 1)) + '</span>' + step + '</li>').join('') + '</ol>';
+const membershipSteps = [
+  ['مشخصات نماینده','نام، شرکت، تماس و کد معرف'],
+  ['اعتبارسنجی و مدارک','ارسال مدارک نمونه'],
+  ['اعتبار تخصیص‌یافته','مشاهده سقف خرید اعتباری'],
+  ['قرارداد و امضا','بررسی و ثبت امضای قرارداد'],
+  ['فعال‌سازی نمایندگی','پروفایل و اولین خرید'],
+];
+function stepper(current) {
+  return '<aside class="membership-progress"><div class="membership-progress-title"><strong>مراحل عضویت</strong><small>مرحله ' +
+    num(current + 1) + ' از ' + num(membershipSteps.length) + '</small></div><ol class="step-list" aria-label="مراحل عضویت">' +
+    membershipSteps.map(([stage,detail],i) =>
+      '<li class="' + (i === current ? 'current' : i < current ? 'done' : '') + '"' + (i === current ? ' aria-current="step"' : '') +
+      '><span class="step-number">' + (i < current ? icon('check') : num(i + 1)) + '</span><div><b>' + stage +
+      '</b><small>' + detail + '</small></div></li>').join('') + '</ol></aside>';
+}
+const fieldGroup = (legend, contents) => '<fieldset class="flow-fields"><legend>' + legend + '</legend><div class="field-grid">' + contents + '</div></fieldset>';
+function documentField(label,key) {
+  return '<label class="field document-field"><span class="document-icon">' + icon('document') + '</span><span class="document-body"><b>' + label +
+    '</b><input name="' + key + '" type="file" required accept="application/pdf,image/png,image/jpeg"></span></label>';
 }
 function onboarding() {
   if (state.stage === 'contract') return creditView();
   if (!state.demo && state.stage === 'active') return profileView();
-  if (state.stage === 'documents') return intro('اعتبارسنجی و مدارک','بررسی اولیه مشخصات کامل شد. مدارک نمونه را برای تخصیص اعتبار بارگذاری کنید.') +
-    steps(1) + '<section class="panel stack">' + panelHead('بارگذاری مدارک نمایندگی','فایل PDF، PNG یا JPG تا حجم ۳ مگابایت برای هر مدرک') +
-    form('documents',field('مدرک هویتی','identity','type="file" required accept="application/pdf,image/png,image/jpeg"') + field('جواز یا آگهی ثبت شرکت','license','type="file" required accept="application/pdf,image/png,image/jpeg"'),'ارسال مدارک و مشاهده اعتبار') + '</section>';
+  if (state.stage === 'documents') return intro('اعتبارسنجی و مدارک','مدارک نمایندگی را برای تخصیص اعتبار بارگذاری کنید.') +
+    '<section class="panel flow-panel">' + panelHead('مدارک موردنیاز','PDF، PNG یا JPG، حداکثر ۳ مگابایت برای هر فایل') +
+    form('documents','<div class="document-fields">' + documentField('مدرک هویتی','identity') + documentField('جواز یا آگهی ثبت شرکت','license') +
+      '</div><p class="hint">در نسخه آزمایشی، لطفاً فایل نمونه انتخاب کنید.</p>','ارسال مدارک و مشاهده اعتبار') + '</section>';
   const referral = new URLSearchParams(location.hash.split('?')[1] || '').get('ref') || '';
   const incoming = state.demo && state.code;
-  return intro('اطلاعات و کد معرف','مشخصات نماینده و شرکت را برای اعتبارسنجی اولیه وارد کنید.') +
-    steps(0) + '<section class="panel stack">' + panelHead('مشخصات نماینده') +
-    info(incoming ? 'برای حفظ حساب فعلی، ثبت‌نام را در یک نشست خصوصی دیگر آغاز کنید.' : 'این پنل آزمایشی است. از مشخصات و مدارک نمونه استفاده کنید.') +
-    form('signup','<div class="field-grid">' +
-      field('نام','first','required autocomplete="given-name"') + field('نام خانوادگی','last','required autocomplete="family-name"') +
-      field('نام شرکت','company','required autocomplete="organization"') +
-      field('کد معرف (اختیاری)','referral','dir="ltr" placeholder="TT-XXXXXX"',referral) + locationFields() +
-      field('شماره تماس ثابت','phone','type="tel" dir="ltr" required placeholder="02112345678"') +
-      field('شماره موبایل','mobile','type="tel" dir="ltr" required placeholder="09121234567"') +
-      '<label class="field span-2">آدرس<textarea name="address" required autocomplete="street-address"></textarea></label></div>','اعتبارسنجی و ادامه') + '</section>';
+  return intro('اطلاعات و کد معرف','مشخصات نماینده و شرکت را برای اعتبارسنجی وارد کنید.') +
+    '<section class="panel flow-panel">' +
+    info(incoming ? 'برای حفظ حساب فعلی، ثبت‌نام را در یک نشست دیگر آغاز کنید.' : 'در این نسخه از مشخصات و مدارک نمونه استفاده کنید.') +
+    form('signup',
+      fieldGroup('نماینده و شرکت',
+        field('نام','first','required autocomplete="given-name"') + field('نام خانوادگی','last','required autocomplete="family-name"') +
+        field('نام شرکت','company','required autocomplete="organization"') +
+        field('کد معرف (اختیاری)','referral','dir="ltr" placeholder="TT-XXXXXX"',referral)) +
+      fieldGroup('تماس و نشانی',locationFields() +
+        field('شماره تماس ثابت','phone','type="tel" dir="ltr" required placeholder="02112345678"') +
+        field('شماره موبایل','mobile','type="tel" dir="ltr" required autocomplete="tel" placeholder="09121234567"') +
+        '<label class="field span-2">آدرس<textarea name="address" required autocomplete="street-address"></textarea></label>'),
+      'اعتبارسنجی و ادامه') + '</section>';
 }
 function allocatedView() {
   if (state.stage !== 'contract') return state.stage === 'active' ? creditView() : onboarding();
-  return intro('اعتبار تخصیص‌یافته','اعتبارسنجی آزمایشی کامل شد. مبلغ اعتبار خرید نمایندگی شما مشخص است.') + steps(2) +
-    '<section class="panel allocated-card">' + tile('card','green') + '<h2>سقف اعتبار خرید محصولات توسن تکنو</h2><div class="allocated-number">' +
+  return intro('اعتبار تخصیص‌یافته','اعتبارسنجی آزمایشی کامل شد و سقف اعتبار خرید شما مشخص است.') +
+    '<section class="panel flow-panel allocated-card">' + tile('card') + '<h2>سقف اعتبار خرید محصولات توسن تکنو</h2><div class="allocated-number">' +
     money(state.credit) + '</div>' + pill('فعال‌سازی پس از امضای قرارداد','gold') +
-    '<p class="hint">اعتبار برای خرید محصولات واجد شرایط توسن تکنو تخصیص یافته است.</p>' +
     link('credit','دریافت قرارداد و ثبت امضا','primary','arrow') + '</section>';
 }
 function settlementsTable(rows = state.settlements) {
   return table(['شماره رسید','تاریخ','روش تسویه','مبلغ تسویه','مانده پس از تسویه','رسید'],rows.map(r => [tagId(r.id),date(r.date),
     saleMethod[r.method],money(r.total),money(r.balance),button('settlement-download','دریافت رسید','text-button','download',r.id)]),'هنوز تسویه‌ای ثبت نشده است.');
 }
-function creditView() {
-  const unlocked = state.stage === 'active';
-  const contract = state.contract;
-  const hasDebt = unlocked && state.spent > 0;
-  return intro(unlocked ? 'کیف پول اعتباری' : 'دریافت و امضای قرارداد','سقف خرید اعتباری، مانده بدهی، تسویه و قرارداد نمایندگی.') +
-    (!unlocked ? steps(contract ? 3 : state.stage === 'documents' ? 1 : 0) : '') +
-    '<div class="grid2"><section class="panel stack">' + panelHead('اعتبار خرید محصولات', 'ویژه خرید محصولات واجد شرایط توسن تکنو',pill(unlocked ? 'فعال' : 'در انتظار تکمیل عضویت',unlocked ? 'green' : 'gold')) +
-    '<div class="credit-values"><div><span>اعتبار تخصیص‌یافته</span><strong>' + money(state.credit) + '</strong></div><div><span>مانده بدهی اعتباری</span><strong>' + money(state.spent) +
-    '</strong></div><div><span>اعتبار قابل استفاده</span><strong class="positive">' + money(unlocked ? state.credit - state.spent : 0) + '</strong></div></div>' +
-    '<div class="progress-track"><span style="width:' + (state.credit ? Math.min(100,state.spent / state.credit * 100) : 0) + '%"></span></div>' +
-    (unlocked ? '<div class="form-actions"><button type="button" class="primary" data-action="settle-dialog"' + (hasDebt ? '' : ' disabled') + '>' + icon('card') +
-      'تسویه اعتبار</button>' + link('store','خرید از ویترین','secondary','bag') + '</div>' + (hasDebt ? '' : '<p class="hint">مانده بدهی قابل تسویه صفر است.</p>') : '') + '</section>' +
-    '<section class="panel stack">' + panelHead('وضعیت قرارداد') +
-    (contract ? '<p>شماره قرارداد ' + tagId(contract.id) + '</p><p class="hint">تاریخ تولید ' + date(contract.date) + '</p>' + (contract.signed ? pill('امضا ثبت شده','green') : pill('در انتظار امضا','gold')) : link('onboarding','تکمیل مشخصات و مدارک','primary','arrow')) + '</section></div>' +
-    (unlocked ? '<section class="panel credit-history">' + panelHead('سوابق تسویه اعتبار','مبالغ پرداخت‌شده و مانده بعد از هر تسویه') + settlementsTable() + '</section>' : '') +
-    (contract ? '<section class="panel stack">' + panelHead('قرارداد نمایندگی فروش','قرارداد الکترونیکی آزمایشی',button('contract-download','دریافت قرارداد','secondary','download')) +
+function contractPanel(contract) {
+  return '<section class="panel flow-panel stack">' + panelHead('قرارداد نمایندگی فروش','قرارداد الکترونیکی آزمایشی',button('contract-download','دریافت قرارداد','secondary','download')) +
     '<div class="contract-paper"><b>طرف قرارداد</b><p>' + esc(name(state)) + ' · ' + esc(state.profile.company) + '</p><ol><li>اعتبار تخصیص‌یافته فقط در ویترین توسن تکنو و برای محصولات واجد شرایط مصرف می‌شود.</li><li>شرایط و مبالغ هر طرح فروش پیش از تأیید سفارش نمایش داده می‌شود.</li><li>امتیاز و پاداش طبق شرایط هر طرح محاسبه و در پنل ثبت می‌شود.</li></ol></div>' +
-    (state.documents.length ? '<div class="form-actions"><span class="hint">مدارک ثبت‌شده</span>' + state.documents.map(d => pill(esc(d.label) + ' · ' + esc(d.name),'gray')).join('') + '</div>' : '') +
+    (state.documents.length ? '<div class="form-actions contract-docs"><span class="hint">مدارک ثبت‌شده</span>' + state.documents.map(d => pill(esc(d.label) + ' · ' + esc(d.name),'gray')).join('') + '</div>' : '') +
     (contract.signed ? '<p class="hint">امضاکننده ' + esc(contract.signer) + ' · ' + date(contract.signed) + '</p>' :
-      form('sign',field('نام و نام خانوادگی امضاکننده','name','required',name(state)) + '<label class="check"><input type="checkbox" name="accept" required>شرایط قرارداد آزمایشی را می‌پذیرم.</label>','ثبت امضای الکترونیکی و ورود به پروفایل')) + '</section>' : '');
+      form('sign',field('نام و نام خانوادگی امضاکننده','name','required',name(state)) + '<label class="check confirm-check"><input type="checkbox" name="accept" required>شرایط قرارداد آزمایشی را می‌پذیرم.</label>','ثبت امضای الکترونیکی و ورود به پروفایل')) + '</section>';
+}
+function creditView() {
+  const { contract } = state;
+  if (state.stage !== 'active') {
+    if (!contract) return onboarding();
+    return intro('دریافت و امضای قرارداد','متن قرارداد را بررسی کنید و برای فعال شدن اعتبار، امضا را ثبت کنید.') +
+      '<div class="contract-meta"><div><span>شماره قرارداد</span><strong>' + tagId(contract.id) + '</strong></div><div><span>سقف اعتبار خرید</span><strong>' +
+      money(state.credit) + '</strong></div>' + pill('در انتظار امضا','gold') + '</div>' + contractPanel(contract);
+  }
+  return intro('کیف پول اعتباری','سقف خرید، مانده بدهی و سوابق تسویه نمایندگی.') +
+    '<div class="grid2"><section class="panel stack">' + panelHead('اعتبار خرید محصولات', 'ویژه خرید محصولات واجد شرایط توسن تکنو',pill('فعال','green')) +
+    '<div class="credit-values"><div><span>اعتبار تخصیص‌یافته</span><strong>' + money(state.credit) + '</strong></div><div><span>مانده بدهی اعتباری</span><strong>' + money(state.spent) +
+    '</strong></div><div><span>اعتبار قابل استفاده</span><strong class="positive">' + money(state.credit - state.spent) + '</strong></div></div>' +
+    '<div class="progress-track"><span style="width:' + (state.credit ? Math.min(100,state.spent / state.credit * 100) : 0) + '%"></span></div>' +
+    '<div class="form-actions"><button type="button" class="primary" data-action="settle-dialog"' + (state.spent ? '' : ' disabled') + '>' + icon('card') +
+    'تسویه اعتبار</button>' + link('store','خرید از ویترین','secondary','bag') + '</div>' + (state.spent ? '' : '<p class="hint">مانده بدهی قابل تسویه صفر است.</p>') + '</section>' +
+    '<section class="panel stack">' + panelHead('وضعیت قرارداد') +
+    (contract ? '<p>شماره قرارداد ' + tagId(contract.id) + '</p><p class="hint">تاریخ تولید ' + date(contract.date) + '</p>' + pill('امضا ثبت شده','green') : '') + '</section></div>' +
+    '<section class="panel credit-history">' + panelHead('سوابق تسویه اعتبار','مبالغ پرداخت‌شده و مانده بعد از هر تسویه') + settlementsTable() + '</section>' +
+    (contract ? contractPanel(contract) : '');
 }
 function walletView() {
   let draft;
@@ -522,14 +548,16 @@ function initialRoute() {
   return 'onboarding' + (referral ? '?ref=' + encodeURIComponent(referral) : '');
 }
 function splashView() {
-  return '<main class="splash"><div class="splash-content"><img class="splash-icon" src="./assets/app-icon.svg" width="116" height="116" alt="توسن تکنو">' +
+  return '<main class="splash"><div class="splash-content"><div class="splash-logo"><img class="splash-icon" src="./assets/tosan-logo.svg" width="64" height="47" alt="توسن تکنو"></div>' +
     '<h1>شبکه گسترده نمایندگان فروش<br>محصولات توسن تکنو</h1><div class="splash-actions">' +
     link(initialRoute(),'ادامه ورود','splash-continue','arrow') + (state?.demo ? link('dashboard','مشاهده داشبورد آزمایشی','splash-preview') : '') +
     '</div><div class="splash-progress" aria-hidden="true"><span></span></div></div></main>';
 }
 function onboardingShell(page) {
-  return '<main class="membership"><header class="membership-brand"><img src="./assets/app-icon.svg" width="38" height="38" alt=""><b>توسن تکنو</b>' +
-    (state.demo ? link('dashboard','داشبورد آزمایشی','secondary','dashboard') : '') + '</header>' + views[page]() + '</main>';
+  const current = state.stage === 'active' && !state.demo ? 4 : state.stage === 'contract' ? (page === 'allocated' ? 2 : 3) : state.stage === 'documents' ? 1 : 0;
+  return '<main class="membership"><header class="membership-brand"><img src="./assets/tosan-logo.svg" width="47" height="35" alt=""><b>شبکه نمایندگان توسن تکنو</b>' +
+    (state.demo ? link('dashboard','داشبورد آزمایشی','secondary','dashboard') : '') + '</header><div class="membership-layout">' +
+    stepper(current) + '<div class="membership-main">' + views[page]() + '</div></div></main>';
 }
 let operationsSequence = 0;
 async function operationsRequest(path, body) {
@@ -626,6 +654,55 @@ function reportDownload(type) {
   }).join(',')).join('\r\n');
   download(type + '.csv','\uFEFF' + csv,'text/csv;charset=utf-8');
 }
+function paymentChoices(legend, choices) {
+  return '<fieldset class="payment-choices"><legend>' + legend + '</legend>' + choices.map(([method,key,label,detail],i) =>
+    '<label class="payment-choice"><input type="radio" name="method" value="' + method + '"' + (i === 0 ? ' checked' : '') +
+    '><span class="payment-icon">' + icon(key) + '</span><span><b>' + label + '</b><small>' + detail + '</small></span></label>').join('') + '</fieldset>';
+}
+function reviewForm(action, firstLabel, contents, confirmText, secondary = '') {
+  return '<form data-form="' + action + '" data-phase="details" class="review-form"><ol class="review-steps" aria-label="مراحل ' +
+    (action === 'purchase' ? 'خرید' : 'تسویه') + '"><li aria-current="step"><span>۱</span>' + firstLabel +
+    '</li><li><span>۲</span>بازبینی و تأیید</li></ol><div class="checkout-step stack" data-step="details">' + contents +
+    '<div class="flow-footer"><button type="submit" class="primary">ادامه و بازبینی' + icon('arrow') + '</button></div></div>' +
+    '<section class="checkout-step stack" data-step="review" hidden><h3 tabindex="-1">بازبینی و تأیید</h3><dl class="review-values"></dl>' +
+    '<div class="info">این عملیات آزمایشی است.</div><div class="flow-footer"><button type="submit" class="primary" value="' + action + '">' +
+    confirmText + '</button>' + secondary + button('checkout-back','ویرایش','text-button') + '</div></section><p class="error" role="alert"></p></form>';
+}
+function setReviewPhase(formElement, phase, rows = []) {
+  const reviewing = phase === 'review';
+  formElement.dataset.phase = phase;
+  for (const section of formElement.querySelectorAll('[data-step]')) {
+    section.hidden = section.dataset.step !== phase;
+    section.querySelectorAll('button[type="submit"]').forEach(button => { button.disabled = section.hidden; });
+  }
+  const steps = formElement.querySelectorAll('.review-steps li');
+  steps.forEach((step,i) => {
+    if (i === Number(reviewing)) step.setAttribute('aria-current','step');
+    else step.removeAttribute('aria-current');
+    step.classList.toggle('done',reviewing && i === 0);
+  });
+  formElement.querySelector('.error').textContent = '';
+  if (reviewing) {
+    formElement.querySelector('.review-values').innerHTML = rows.map(([label,value]) => '<div><dt>' + label +
+      '</dt><dd>' + value + '</dd></div>').join('');
+    formElement.querySelector('h3').focus();
+  } else {
+    formElement.querySelector('[data-step="details"] input:not([type="hidden"])')?.focus();
+  }
+}
+function reviewRows(action,data) {
+  if (action === 'purchase') {
+    const item = state.products.find(p => p.id === data.product);
+    return [['محصول',esc(item.name)],['تعداد',num(Number(data.qty))],['روش پرداخت',methodName[data.method]],['جمع سفارش',money(item.price * Number(data.qty))]];
+  }
+  const normalized = String(data.value).trim().replace(/[۰-۹٠-٩]/g,c => String(c.charCodeAt(0) & 15));
+  const value = Number(normalized.replace(/[٬,]/g,''));
+  if (!/^(?:\d+|\d{1,3}(?:[٬,]\d{3})+)$/.test(normalized) || !Number.isSafeInteger(value) || value <= 0 || value > state.spent) {
+    throw new Error('مبلغ را به تومان، بین یک و مانده بدهی وارد کنید.');
+  }
+  if (data.method === 'wallet' && value > state.wallet) throw new Error('موجودی کیف پول پاداش برای این مبلغ کافی نیست.');
+  return [['روش تسویه',saleMethod[data.method]],['مبلغ تسویه',money(value)],['مانده بدهی پس از تسویه',money(state.spent - value)]];
+}
 function productDialog(id, previousQty = 1) {
   const item = state.products.find(p => p.id === id);
   if (!item) return;
@@ -634,9 +711,14 @@ function productDialog(id, previousQty = 1) {
     esc(item.detail) + '</strong><p>قیمت آزمایشی هر واحد ' + money(item.price) + '</p><a href="' + item.source +
     '" target="_blank" rel="noopener noreferrer">مشخصات در فروشگاه رسمی</a></div></div>' +
     (state.stage !== 'active' ? link('credit','تکمیل قرارداد و فعال‌سازی خرید','primary','arrow') :
-    '<form data-form="purchase"><input type="hidden" name="product" value="' + item.id + '">' + field('تعداد','qty','type="number" min="1" max="' + item.stock + '" required',qty) +
-    selectField('روش پرداخت','method',option('cash','نقدی آزمایشی') + option('credit','اعتبار خرید') + option('wallet','کیف پول پاداش')) +
-    '<p class="checkout-total" id="purchase-total">جمع سفارش ' + money(item.price * qty) + '</p><div class="form-actions"><button type="submit" class="primary" value="purchase">ثبت سفارش</button><button type="submit" class="secondary" value="quote">صدور پیش‌فاکتور</button><span class="error" role="alert"></span></div></form>') + '</div>');
+      reviewForm('purchase','تعداد و پرداخت',
+        '<input type="hidden" name="product" value="' + item.id + '">' + field('تعداد','qty','type="number" min="1" max="' + item.stock + '" required',qty) +
+        paymentChoices('روش پرداخت', [
+          ['cash','card','نقدی آزمایشی','ثبت سفارش بدون تراکنش واقعی'],
+          ['credit','receipt','اعتبار خرید','مانده قابل استفاده ' + money(state.credit - state.spent)],
+          ['wallet','wallet','کیف پول پاداش','موجودی ' + money(state.wallet)],
+        ]) + '<p class="checkout-total" id="purchase-total" aria-live="polite">جمع سفارش ' + money(item.price * qty) + '</p>',
+        'ثبت سفارش','<button type="submit" class="secondary" value="quote">صدور پیش‌فاکتور</button>')) + '</div>');
 }
 function orderDialog(id) {
   const order = state.orders.find(o => o.id === id);
@@ -666,12 +748,14 @@ function transferDialog() {
 }
 function settlementDialog() {
   if (state.stage !== 'active' || !state.spent) return;
-  modal('تسویه اعتبار',form('settle',info('مانده بدهی ' + money(state.spent) + ' · موجودی کیف پول پاداش ' + money(state.wallet)) +
-    '<input type="hidden" name="requestId" value="' + crypto.randomUUID() + '">' +
-    field('مبلغ تسویه به تومان','value','required inputmode="numeric" dir="ltr" maxlength="24"',num(state.spent)) +
-    button('settle-full','انتخاب کل بدهی','text-button','check') +
-    selectField('روش تسویه','method',option('cash','پرداخت نقدی آزمایشی') + option('wallet','برداشت از کیف پول پاداش')) +
-    '<p class="hint">پس از تسویه، اعتبار قابل استفاده به اندازه مبلغ پرداختی آزاد می‌شود.</p>','ثبت تسویه'));
+  modal('تسویه اعتبار',reviewForm('settle','مبلغ و روش تسویه',
+    info('مانده بدهی ' + money(state.spent)) + '<input type="hidden" name="requestId" value="' + crypto.randomUUID() + '">' +
+    '<div class="settle-entry">' + field('مبلغ تسویه به تومان','value','required inputmode="numeric" dir="ltr" maxlength="24"',num(state.spent)) +
+    button('settle-full','انتخاب کل بدهی','text-button','check') + '</div>' +
+    paymentChoices('روش تسویه',[
+      ['cash','card','پرداخت نقدی آزمایشی','به اندازه مبلغ تسویه، اعتبار آزاد می‌شود.'],
+      ['wallet','wallet','برداشت از کیف پول پاداش','موجودی ' + money(state.wallet)],
+    ]),'ثبت تسویه'));
 }
 function selectMapPoint(target, id) {
   const panel = target.closest('[data-map]');
@@ -707,6 +791,7 @@ document.addEventListener('click',async (event) => {
       case 'ops-logout': await operationsRequest('/logout',{}); render(); break;
       case 'menu': mobileMenu = !mobileMenu; render(); if (mobileMenu) app.querySelector('.nav-link.active')?.focus(); break;
       case 'close': dialog.close(); break;
+      case 'checkout-back': setReviewPhase(target.closest('form'),'details'); break;
       case 'map-point': selectMapPoint(target,value); break;
       case 'grant-form': document.querySelector('[data-form="grant"] input[name="name"]')?.focus(); break;
       case 'settle-dialog': settlementDialog(); break;
@@ -812,7 +897,12 @@ document.addEventListener('submit',async (event) => {
   event.preventDefault();
   const errorEl = el.querySelector('.error');
   errorEl.textContent = '';
-  const tabs = [...el.querySelectorAll('button[type="submit"]')];
+  if (el.dataset.phase === 'details') {
+    try { setReviewPhase(el,'review',reviewRows(el.dataset.form,Object.fromEntries(new FormData(el)))); }
+    catch (error) { errorEl.textContent = error.message; }
+    return;
+  }
+  const tabs = [...el.querySelectorAll('button[type="submit"]:not(:disabled)')];
   tabs.forEach(b => { b.disabled = true; });
   try {
     let action = el.dataset.form;
