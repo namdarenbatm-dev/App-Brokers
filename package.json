@@ -1,0 +1,14 @@
+{
+  "name": "tosan-partners",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check public/app.js && node --check public/geography.js && node --check public/domain.js && node --check public/api.js && node --check public/demo.js && node --check scripts/build-pages.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
