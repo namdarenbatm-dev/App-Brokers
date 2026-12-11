@@ -41,28 +41,60 @@ function location(data) {
   return { province, city };
 }
 export const notice = (title, body, date = now()) => ({ id: token(5), title, body, date, read: false });
-const demoOrders = [
-  ['TT-1048', 'techno-d300', 2, 'credit', 2],
-  ['TT-1036', 'techno-s915', 3, 'cash', 13],
-  ['TT-1022', 'techno-a920-pro', 2, 'credit', 38],
-  ['TT-1018', 'techno-p3', 5, 'cash', 62],
-  ['TT-1011', 'techno-s915', 2, 'credit', 88],
-  ['TT-1006', 'techno-p10', 4, 'cash', 119],
-  ['TT-1003', 'techno-q80', 1, 'credit', 151],
-].map(([id, product, qty, method, days]) => {
+function sampleOrder(id, product, qty, method, daysAgo) {
   const item = products.find(p => p.id === product);
-  return { id, product, name: item.name, qty, total: qty * item.price, method, date: iso(days) };
-});
+  return { id, product, name:item.name, qty, total:qty * item.price, method, date:iso(daysAgo) };
+}
+function sampleGrant(id, product, qty, type, name, city, province, daysAgo, mobile) {
+  const item = products.find(p => p.id === product);
+  return { id, product, item:item.name, qty, total:qty * item.price, type, name, city, province, mobile, date:iso(daysAgo) };
+}
+function sampleActivity() {
+  const orders = [
+    sampleOrder('TT-1048','techno-d300',2,'credit',2),
+    sampleOrder('TT-1036','techno-s915',3,'cash',13),
+    sampleOrder('TT-1022','techno-a920-pro',2,'credit',38),
+    sampleOrder('TT-1018','techno-p3',5,'cash',62),
+    sampleOrder('TT-1011','techno-s915',2,'credit',88),
+    sampleOrder('TT-1006','techno-p10',4,'cash',119),
+    sampleOrder('TT-1003','techno-q80',1,'credit',151),
+  ];
+  const settleDate = iso(17);
+  const settleTotal = 10000000;
+  const creditOrders = orders.filter(o => o.method === 'credit');
+  const creditAmount = list => list.reduce((sum,o) => sum + o.total,0);
+  return {
+    orders,
+    spent:creditAmount(creditOrders) - settleTotal,
+    settlements:[{ id:'ST-1024', date:settleDate, method:'cash', total:settleTotal, balance:creditAmount(creditOrders.filter(o => o.date < settleDate)) - settleTotal }],
+    invoices:[sampleOrder('PF-1050','techno-p3',4,'credit',1)],
+    grants:[
+      sampleGrant('G-1051','techno-d300',1,'بازاریاب','همکار فروش نمونه شمال','رشت','گیلان',1,'09120000001'),
+      sampleGrant('G-1050','techno-p3',2,'پذیرنده','فروشگاه نمونه شیراز','شیراز','فارس',5,'09120000002'),
+    ],
+    tickets:[{
+      id:'TK-1001', subject:'پیگیری ارسال نمونه', date:iso(2), messages:[
+        { author:'شما', text:'وضعیت ارسال سفارش نمونه را لطفاً بررسی کنید.', date:iso(2) },
+        { author:'تیم فروش آزمایشی', text:'سفارش نمونه در حال آماده‌سازی است.', date:iso(1) },
+      ],
+    }],
+    transactions:[
+      { id:'W-102', type:'پاداش خرید', value:6000000, date:iso(3) },
+      { id:'W-101', type:'پاداش معرفی', value:2750000, date:iso(10) },
+    ],
+  };
+}
 export function fresh(demo = false) {
   return {
-    demo, stage: demo ? 'active' : 'profile', profile: demo ? { first: 'محمد', last: 'احمدی', company: 'تجارت الکترونیک پارس', city: 'تهران', province: 'تهران' } : {},
-    credit: demo ? 250000000 : 0, spent: demo ? demoOrders.filter(o => o.method === 'credit').reduce((sum,o) => sum + o.total, 0) : 0, wallet: demo ? 8750000 : 0, points: demo ? 2450 : 0,
-    orders: demo ? structuredClone(demoOrders) : [], settlements: [], grants: [], transactions: demo ? [{ id: 'W-100', type: 'پاداش خرید', value: 8750000, date: iso(3) }] : [],
-    tickets: [], invoices: [], code: '', referrer: null, documents: [], contract: demo ? { id: 'CT-2471', date: iso(95), signed: iso(94), signer: 'محمد احمدی' } : null,
+    demo, stage: demo ? 'active' : 'profile', profile: demo ? { first: 'محمد', last: 'احمدی', company: 'نمایندگی نمونه پارس', city: 'تهران', province: 'تهران' } : {},
+    credit: demo ? 250000000 : 0, spent:0, wallet: demo ? 8750000 : 0, points: demo ? 2450 : 0,
+    orders:[], settlements:[], grants:[], transactions:[], tickets:[], invoices:[],
+    ...(demo ? sampleActivity() : {}),
+    code:'', referrer:null, documents:[], contract: demo ? { id:'CT-2471', date:iso(175), signed:iso(174), signer:'محمد احمدی' } : null,
     notifications: demo ? [
-      notice('طرح فروش جدید توسن تکنو', 'شرایط طرح جدید خرید اعتباری در ویترین فروش در دسترس است.', iso(1)),
-      notice('پاداش خرید به کیف پول شما واریز شد', 'موجودی جدید در کیف پول پاداش قابل مشاهده است.', iso(3)),
-    ] : [notice('به شبکه نمایندگان خوش آمدید', 'آخرین اطلاعیه‌های توسن تکنو را از این بخش دنبال کنید.')],
+      notice('طرح فروش جدید توسن تکنو','شرایط طرح جدید خرید اعتباری در ویترین فروش در دسترس است.',iso(1)),
+      notice('پاداش خرید به کیف پول شما واریز شد','موجودی جدید در کیف پول پاداش قابل مشاهده است.',iso(3)),
+    ] : [notice('به شبکه نمایندگان خوش آمدید','آخرین اطلاعیه‌های توسن تکنو را از این بخش دنبال کنید.')],
   };
 }
 function transaction(state, type, value) {

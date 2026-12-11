@@ -482,3 +482,6 @@ dialog::backdrop{background:#0b223e80;backdrop-filter:blur(3px)}
   dialog{padding:14px}
   .review-values div{font-size:12px}
 }
+.home-meta{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:7px}
+.splash-caption{color:#e1efff;font-size:14px;margin-top:-3px}
+@media(max-width:465px){.home-meta .date-pill{display:none}.home-meta .demo-label{display:inline-flex}}
