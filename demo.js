@@ -3,7 +3,7 @@ import { apply, bounded, fail, fresh, notice, snapshot } from './domain.js';
 const base = new URL('./', document.baseURI);
 const storageKey = 'tosan-partners:' + base.pathname;
 const demoCode = new URLSearchParams(location.search).get('demo') || '';
-const accountId = /^TT-[0-9A-F]{6}$/i.test(demoCode) ? 'invite-' + demoCode.toUpperCase() : 'primary';
+const accountId = demoCode === 'signup' ? 'signup' : /^TT-[0-9A-F]{6}$/i.test(demoCode) ? 'invite-' + demoCode.toUpperCase() : 'primary';
 
 function readRecords() {
   const serialized = localStorage.getItem(storageKey);

@@ -240,12 +240,15 @@ function chartPanel(orders = state.orders) {
     '<div class="chart"><svg viewBox="0 0 573 177" role="img" aria-label="نمودار خرید ماهانه" dir="ltr"><defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#71c9cc" stop-opacity=".29"/><stop offset="1" stop-color="#8bcfd2" stop-opacity=".025"/></linearGradient></defs>' + lines +
     '<path d="' + curve + ' L ' + x(points.length - 1) + ' 145 H ' + x(0) + ' Z" fill="url(#chart-fill)"/><path d="' + curve + '" fill="none" stroke="#168b9b" stroke-width="3"/>' + marks + '</svg></div><div class="chart-legend"><i></i> مبلغ خرید</div></section>';
 }
+const signupLink = browserDemo ? '?demo=signup#onboarding' : '#onboarding';
+const demoHomeLink = browserDemo ? './#dashboard' : '#dashboard';
 function dashboard() {
   const active = state.stage === 'active';
   const next = state.stage === 'contract' ? 'allocated' : 'onboarding';
   const title = active ? 'سلام، ' + esc(name(state)) : 'به شبکه نمایندگان خوش آمدید';
   const subtitle = active ? esc(state.profile.company || 'حساب نمایندگی') : 'وضعیت درخواست عضویت و مرحله بعدی شما';
-  const datePill = '<span class="date-pill">' + icon('calendar') + today.format(new Date()) + '</span>';
+  const datePill = '<div class="home-meta">' + (state.demo ? '<span class="demo-label"><i></i> حساب نمونه</span>' : '') +
+    '<span class="date-pill">' + icon('calendar') + today.format(new Date()) + '</span></div>';
   const featured = state.products.find(p => p.model === 'TECHNO P3');
   const focus = active ? (state.spent ? ['credit','card','تسویه اعتبار',money(state.spent) + ' مانده بدهی'] :
     ['store','bag','ثبت سفارش','مشاهده کارت‌خوان‌ها']) : [next,'document',state.stage === 'contract' ? 'دریافت و امضای قرارداد' : 'تکمیل عضویت',stageName[state.stage]];
@@ -260,7 +263,7 @@ function dashboard() {
     '<h2>' + (active ? 'خرید کارت‌خوان<br>برای نمایندگی' : 'عضویت در شبکه<br>فروش توسن تکنو') + '</h2><p>' +
     (active ? 'خرید نقدی و اعتباری از ویترین توسن تکنو' : 'مرحله بعدی درخواست نمایندگی را تکمیل کنید.') + '</p>' +
     link(active ? 'store' : next,active ? 'مشاهده ویترین فروش' : 'ادامه عضویت','hero-button','arrow') +
-    (state.demo ? '<a href="#splash" class="hero-join">ثبت‌نام نمایندگی</a>' : '') + '</div></section>' +
+    (state.demo ? '<a href="' + signupLink + '" class="hero-join">آزمایش ثبت‌نام</a>' : '') + '</div></section>' +
     '<div class="metrics home-metrics">' +
     metric('اعتبار قابل خرید', active ? Math.max(0,state.credit - state.spent) : 0, 'تومان','card','', 'سقف اعتبار ' + money(state.credit),'','credit') +
     metric('کیف پول پاداش',state.wallet,'تومان','wallet','green','سطح ' + levels[levelIndex()].title + ' باشگاه','','wallet') +
@@ -307,7 +310,7 @@ function profileView() {
     '<div class="grid2 profile-lower"><section class="panel">' + panelHead('مشخصات نماینده') +
     table(['عنوان','مشخصات'], [['نماینده',esc(name(state))],['شرکت',esc(state.profile.company || '—')],['استان و شهر',esc(placeText(state.profile))],['آدرس',esc(state.profile.address || '—')],['تلفن ثابت',esc(state.profile.phone || '—')],['موبایل',esc(state.profile.mobile || '—')]],'') +
     '</section><section class="panel stack">' + panelHead('عضویت در شبکه') +
-    (state.demo ? '<p>این حساب برای مشاهده امکانات فعال است. می‌توانید ثبت‌نام یک نمایندگی را هم از ابتدا آزمایش کنید.</p>' + link('splash','شروع ثبت‌نام نمایندگی','secondary','arrow') :
+    (state.demo ? '<p>این حساب برای مشاهده امکانات فعال است. می‌توانید ثبت‌نام یک نمایندگی را هم از ابتدا آزمایش کنید.</p>' + '<a href="' + signupLink + '" class="secondary">' + icon('arrow') + 'آزمایش ثبت‌نام</a>' :
       '<p>وضعیت فعلی حساب شما «' + stageName[state.stage] + '» است.</p>' + link(state.stage === 'active' || state.stage === 'contract' ? 'credit' : 'onboarding','مشاهده اعتبار و قرارداد','secondary','arrow')) + '</section></div>';
 }
 const membershipSteps = [
@@ -544,19 +547,23 @@ function ticketsView() {
 function initialRoute() {
   const referral = new URLSearchParams(location.hash.split('?')[1] || '').get('ref');
   if (state?.stage === 'contract') return 'allocated';
-  if (state?.stage === 'active' && (!state.demo || state.code)) return 'profile';
+  if (state?.stage === 'active' && (!referral || !state.demo)) return 'dashboard';
   return 'onboarding' + (referral ? '?ref=' + encodeURIComponent(referral) : '');
 }
 function splashView() {
+  const target = initialRoute();
+  const demoLanding = state?.demo && target === 'dashboard';
   return '<main class="splash"><div class="splash-content"><div class="splash-logo"><img class="splash-icon" src="./assets/tosan-logo.svg" width="64" height="47" alt="توسن تکنو"></div>' +
-    '<h1>شبکه گسترده نمایندگان فروش<br>محصولات توسن تکنو</h1><div class="splash-actions">' +
-    link(initialRoute(),'ادامه ورود','splash-continue','arrow') + (state?.demo ? link('dashboard','مشاهده داشبورد آزمایشی','splash-preview') : '') +
+    '<h1>شبکه گسترده نمایندگان فروش<br>محصولات توسن تکنو</h1>' +
+    (demoLanding ? '<p class="splash-caption">دموی تعاملی با داده‌های نمونه</p>' : '') +
+    '<div class="splash-actions">' + link(target,demoLanding ? 'مشاهده داشبورد آزمایشی' : 'ادامه ورود','splash-continue','arrow') +
+    (demoLanding ? '<a href="' + signupLink + '" class="splash-preview">آزمایش ثبت‌نام نمایندگی</a>' : '') +
     '</div><div class="splash-progress" aria-hidden="true"><span></span></div></div></main>';
 }
 function onboardingShell(page) {
   const current = state.stage === 'active' && !state.demo ? 4 : state.stage === 'contract' ? (page === 'allocated' ? 2 : 3) : state.stage === 'documents' ? 1 : 0;
   return '<main class="membership"><header class="membership-brand"><img src="./assets/tosan-logo.svg" width="47" height="35" alt=""><b>شبکه نمایندگان توسن تکنو</b>' +
-    (state.demo ? link('dashboard','داشبورد آزمایشی','secondary','dashboard') : '') + '</header><div class="membership-layout">' +
+    (state.demo || browserDemo ? '<a href="' + demoHomeLink + '" class="secondary">' + icon('dashboard') + 'داشبورد آزمایشی</a>' : '') + '</header><div class="membership-layout">' +
     stepper(current) + '<div class="membership-main">' + views[page]() + '</div></div></main>';
 }
 let operationsSequence = 0;
